@@ -1,0 +1,227 @@
+{
+  "users": [
+    {
+      "id": "user-1",
+      "email": "user@nxtgen.ai",
+      "password": "password123",
+      "name": "Alex Mercer",
+      "role": "user",
+      "createdAt": "2026-06-11T09:00:00Z",
+      "aiRequestsUsed": 0
+    },
+    {
+      "id": "admin-1",
+      "email": "admin@nxtgen.ai",
+      "password": "adminpassword",
+      "name": "Super Admin",
+      "role": "admin",
+      "createdAt": "2026-06-11T09:00:00Z",
+      "aiRequestsUsed": 0
+    },
+    {
+      "id": "user-1781150277727",
+      "email": "ZYZ@gmail.com",
+      "password": "zyz",
+      "name": "ZYZ",
+      "role": "user",
+      "createdAt": "2026-06-11T03:57:57.727Z",
+      "aiRequestsUsed": 0
+    },
+    {
+      "id": "user-1781154570107",
+      "email": "lik@gmail.com",
+      "password": "lik",
+      "name": "lik",
+      "role": "user",
+      "createdAt": "2026-06-11T05:09:30.107Z",
+      "aiRequestsUsed": 0
+    }
+  ],
+  "profiles": [
+    {
+      "userId": "user-1",
+      "personal": {
+        "fullName": "Alex Mercer",
+        "email": "user@nxtgen.ai",
+        "phone": "+1 (555) 019-2834",
+        "location": "San Francisco, CA",
+        "linkedin": "https://linkedin.com/in/alexmercer-demo",
+        "github": "https://github.com/alexmercer-demo",
+        "portfolio": "http://localhost:3000/portfolio/alexmercer"
+      },
+      "education": [
+        {
+          "institution": "University of California, Berkeley",
+          "degree": "Bachelor of Science",
+          "branch": "Computer Science",
+          "cgpa": "3.85/4.0",
+          "graduationYear": "2025"
+        }
+      ],
+      "skills": {
+        "technical": [
+          "JavaScript",
+          "TypeScript",
+          "React",
+          "Node.js",
+          "Express",
+          "HTML5",
+          "CSS3",
+          "SQL",
+          "Git"
+        ],
+        "soft": [
+          "Problem Solving",
+          "Team Collaboration",
+          "Technical Writing",
+          "Adaptability"
+        ],
+        "tools": [
+          "VS Code",
+          "Vite",
+          "PostgreSQL",
+          "Supabase",
+          "Figma"
+        ]
+      },
+      "projects": [
+        {
+          "title": "E-Commerce Microservices Platform",
+          "description": "Designed and implemented a scalable microservices-based e-commerce platform using Node.js, Express, and Docker, serving thousands of concurrent users.",
+          "technologies": "Node.js, Express, PostgreSQL, Docker, Redis",
+          "github": "https://github.com/alexmercer-demo/ecommerce-microservices",
+          "live": "https://ecommerce-demo.alexmercer.dev"
+        },
+        {
+          "title": "Smart Attendance Dashboard",
+          "description": "Developed a real-time web-based attendance tracker for university students with automatic notifications and dashboard statistics.",
+          "technologies": "React, Tailwind CSS, Firebase, Netlify",
+          "github": "https://github.com/alexmercer-demo/smart-attendance",
+          "live": "https://attendance-demo.alexmercer.dev"
+        }
+      ],
+      "experience": [
+        {
+          "role": "Software Engineering Intern",
+          "company": "Vercel Inc.",
+          "duration": "June 2024 - Sept 2024",
+          "description": "Contributed to performance optimizations in the Next.js build compiler and developed responsive dashboards using React and Tailwind CSS."
+        }
+      ],
+      "certifications": [
+        {
+          "name": "AWS Certified Cloud Practitioner",
+          "issuer": "Amazon Web Services",
+          "date": "March 2024"
+        }
+      ],
+      "achievements": [
+        {
+          "name": "1st Place - CalHacks Hackathon",
+          "description": "Led a team of 4 to build a collaborative real-time code editor and won the grand prize out of 200+ teams."
+        }
+      ],
+      "careerGoal": "Full Stack Developer"
+    },
+    {
+      "userId": "user-1781150277727",
+      "personal": {
+        "fullName": "ZYZ",
+        "email": "ZYZ@gmail.com",
+        "phone": "",
+        "location": "",
+        "linkedin": "",
+        "github": "",
+        "portfolio": "http://localhost:3000/portfolio/zyz"
+      },
+      "education": [],
+      "skills": {
+        "technical": [],
+        "soft": [],
+        "tools": []
+      },
+      "projects": [],
+      "experience": [],
+      "certifications": [],
+      "achievements": [],
+      "careerGoal": ""
+    },
+    {
+      "personal": {
+        "fullName": "lik",
+        "email": "lik@gmail.com",
+        "phone": "789456123",
+        "location": "yemmiganur",
+        "linkedin": "https://linkedin.com/in/alexmercer-demo",
+        "github": "https://github.com/alexmercer-demo",
+        "portfolio": "http://localhost:3000/portfolio/lik"
+      },
+      "education": [
+        {
+          "institution": "mal university",
+          "degree": "btech",
+          "branch": "cse",
+          "cgpa": "9.01",
+          "graduationYear": "3"
+        }
+      ],
+      "skills": {
+        "technical": [
+          "htm",
+          "css",
+          "java script",
+          "python"
+        ],
+        "soft": [
+          "collaboration",
+          "leadership skills",
+          "communication"
+        ],
+        "tools": [
+          "github",
+          "figma",
+          "vscode"
+        ]
+      },
+      "projects": [
+        {
+          "title": "anything",
+          "description": "all kind of stuff with reapted technologyies ,am keyboared technology witjh mother board intergration",
+          "technologies": "react,node",
+          "github": "www.github.com/likith/newproj",
+          "live": "www.anything.com"
+        }
+      ],
+      "experience": [],
+      "certifications": [
+        {
+          "name": "tolla",
+          "issuer": "neen",
+          "date": "repu"
+        }
+      ],
+      "achievements": [],
+      "careerGoal": "intern",
+      "userId": "user-1781154570107"
+    }
+  ],
+  "documents": [
+    {
+      "id": "doc-1781154756323",
+      "userId": "user-1781154570107",
+      "type": "portfolio",
+      "title": "Portfolio website (developer)",
+      "content": {
+        "theme": "developer",
+        "aboutSummary": "A dedicated Computer Science and Engineering student at Mal University, I am actively seeking impactful internships to apply and expand my technical expertise. My proficiency spans core web technologies like HTML, CSS, and JavaScript, alongside Python, honed through various academic projects. I am passionate about developing innovative solutions and eager to contribute my problem-solving skills to a dynamic team."
+      },
+      "createdAt": "2026-06-11T05:12:36.323Z",
+      "updatedAt": "2026-06-11T05:12:50.420Z"
+    }
+  ],
+  "settings": {
+    "ownerApiKey": "",
+    "ownerQuotaLimit": 1000,
+    "ownerQuotaUsed": 0
+  }
+}

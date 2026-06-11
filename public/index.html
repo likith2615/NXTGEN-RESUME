@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NXTGEN-RESUME – Premium Student Career Asset Engine</title>
+  <meta name="description" content="Generate tailored resumes, cover letters, and live portfolios instantly using advanced student profile mappings.">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            title: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- React 18 & ReactDOM 18 -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  
+  <!-- Babel Standalone (JSX Compiler) -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <!-- PDF-lib (PDF Generation) -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="dark bg-slate-950 text-slate-100 font-sans min-h-screen relative bg-grid">
+
+  <!-- Floating Background Mesh Orbs -->
+  <div class="fixed inset-0 overflow-hidden pointer-events-none -z-10 no-print">
+    <div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-indigo-650/10 blur-[130px] animate-orb-float-1"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] rounded-full bg-purple-600/10 blur-[130px] animate-orb-float-2"></div>
+  </div>
+
+  <!-- React App Mount -->
+  <div id="root" class="min-h-screen flex flex-col relative z-10"></div>
+
+  <!-- Inline React App Logic -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Premium Radial Progress Gauge Component
+    function RadialProgress({ percent, label, subtitle, color = "stroke-indigo-500", size = 110 }) {
+      const radius = (size - 10) / 2;
+      const circumference = radius * 2 * Math.PI;
+      const offset = circumference - (percent / 100) * circumference;
+
+      return (
+        <div className="flex flex-col items-center text-center space-y-3">
+          <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+            <svg width={size} height={size} className="transform -rotate-90">
+              <circle 
+                className="stroke-slate-800/40" 
+                strokeWidth="6" 
+                fill="transparent" 
+                r={radius} 
+                cx={size / 2} 
+                cy={size / 2} 
+              />
+              <circle 
+                className={`${color} transition-all duration-700 ease-out`} 
+                strokeWidth="6" 
+                strokeDasharray={circumference}
+                strokeDashoffset={offset}
+                strokeLinecap="round"
+                fill="transparent" 
+                r={radius} 
+                cx={size / 2} 
+                cy={size / 2} 
+              />
+            </svg>
+            <span className="absolute text-xl font-extrabold text-white">{percent}%</span>
+          </div>
+          <div>
+            <h4 className="text-xs font-bold text-white uppercase tracking-wider">{label}</h4>
+            <p className="text-[10px] text-slate-500 mt-0.5">{subtitle}</p>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [theme, setTheme] = useState('dark');
+      const [user, setUser] = useState(null);
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [profile, setProfile] = useState({
+        personal: { fullName: '', email: '', phone: '', location: '', linkedin: '', github: '', portfolio: '' },
+        education: [],
+        skills: { technical: [], soft: [], tools: [] },
+        projects: [],
+        experience: [],
+        certifications: [],
+        achievements: [],
+        careerGoal: ''
+      });
+      const [documents, setDocuments] = useState([]);
+      
+      // API Key & Quota States
+      const [personalApiKey, setPersonalApiKey] = useState('');
+      const [usePersonalKey, setUsePersonalKey] = useState(false);
+      const [aiRequestsUsed, setAiRequestsUsed] = useState(0);
+      const [quotaExceededShow, setQuotaExceededShow] = useState(false);
+      const [showSettings, setShowSettings] = useState(false);
+
+      // Auth Form State
+      const [authMode, setAuthMode] = useState('login');
+      const [authEmail, setAuthEmail] = useState('');
+      const [authPassword, setAuthPassword] = useState('');
+      const [authName, setAuthName] = useState('');
+      const [authError, setAuthError] = useState('');
+      const [showAuthForm, setShowAuthForm] = useState(false);
+
+      // Toast Alerts
+      const [toast, setToast] = useState(null);
+      const showToast = (message, type = 'info') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3000);
+      };
+
+      // App initialization
+      useEffect(() => {
+        const savedUser = localStorage.getItem('cf_user');
+        if (savedUser) {
+          const parsed = JSON.parse(savedUser);
+          setUser(parsed);
+          fetchProfile(parsed.id);
+          fetchDocuments(parsed.id);
+          fetchQuota(parsed.id);
+        }
+        
+        const savedApiKey = localStorage.getItem('cf_user_api_key');
+        if (savedApiKey) {
+          setPersonalApiKey(savedApiKey);
+        }
+
+        const savedUsePersonal = localStorage.getItem('cf_use_personal_key') === 'true';
+        setUsePersonalKey(savedUsePersonal);
+
+        const savedTheme = localStorage.getItem('cf_theme') || 'dark';
+        setTheme(savedTheme);
+        document.body.className = savedTheme;
+      }, []);
+
+      const fetchProfile = async (userId) => {
+        try {
+          const res = await fetch(`/api/profile?userId=${userId}`);
+          const data = await res.json();
+          if (data && data.personal) {
+            setProfile(data);
+          }
+        } catch (e) {
+          console.error("Profile fetch error", e);
+        }
+      };
+
+      const fetchDocuments = async (userId) => {
+        try {
+          const res = await fetch(`/api/documents?userId=${userId}`);
+          const data = await res.json();
+          setDocuments(data || []);
+        } catch (e) {
+          console.error("Documents fetch error", e);
+        }
+      };
+
+      const fetchQuota = async (userId) => {
+        try {
+          const res = await fetch(`/api/quota?userId=${userId}`);
+          const data = await res.json();
+          setAiRequestsUsed(data.aiRequestsUsed || 0);
+        } catch (e) {
+          console.error("Quota fetch error", e);
+        }
+      };
+
+      const toggleTheme = () => {
+        const nextTheme = theme === 'dark' ? 'light' : 'dark';
+        setTheme(nextTheme);
+        localStorage.setItem('cf_theme', nextTheme);
+        document.body.className = nextTheme;
+        showToast(`Switched to ${nextTheme} mode`, 'success');
+      };
+
+      // Auth triggers
+      const handleAuth = async (e) => {
+        e.preventDefault();
+        setAuthError('');
+        const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+        const payload = authMode === 'login' 
+          ? { email: authEmail, password: authPassword } 
+          : { email: authEmail, password: authPassword, name: authName };
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (data.success) {
+            localStorage.setItem('cf_user', JSON.stringify(data.user));
+            setUser(data.user);
+            setAiRequestsUsed(data.user.aiRequestsUsed || 0);
+            fetchProfile(data.user.id);
+            fetchDocuments(data.user.id);
+            showToast(`Signed in as ${data.user.name}`, 'success');
+          } else {
+            setAuthError(data.error || 'Authentication error');
+          }
+        } catch (e) {
+          setAuthError('Connection error.');
+        }
+      };
+
+      const handleLogout = () => {
+        localStorage.removeItem('cf_user');
+        setUser(null);
+        setActiveTab('dashboard');
+        setShowAuthForm(false);
+        showToast('Signed out', 'info');
+      };
+
+      const saveProfile = async (updatedProfile) => {
+        if (!user) return;
+        try {
+          const res = await fetch('/api/profile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...updatedProfile, userId: user.id })
+          });
+          if (res.ok) {
+            setProfile(updatedProfile);
+            showToast('Student profile saved successfully!', 'success');
+          }
+        } catch (e) {
+          showToast('Failed to save profile details.', 'error');
+        }
+      };
+
+      const generateAICall = async (promptText, actionName) => {
+        if (!user) return null;
+
+        let apiKey = '';
+        
+        if (usePersonalKey && personalApiKey) {
+          apiKey = personalApiKey;
+        } else {
+          if (aiRequestsUsed >= 10) {
+            setQuotaExceededShow(true);
+            return null;
+          }
+
+          try {
+            const res = await fetch('/api/settings/ownerkey');
+            const data = await res.json();
+            apiKey = data.ownerApiKey;
+          } catch (e) {
+            showToast("Error reading platform configurations.", "error");
+            return null;
+          }
+        }
+
+        if (!apiKey) {
+          showToast("API Key is missing. Check your settings drawer.", "error");
+          setShowSettings(true);
+          return null;
+        }
+
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: promptText }] }]
+            })
+          });
+
+          const resData = await response.json();
+          
+          if (resData.error) {
+            showToast(`Gemini API Error: ${resData.error.message}`, "error");
+            return null;
+          }
+
+          const generatedText = resData.candidates[0].content.parts[0].text;
+          
+          if (!usePersonalKey) {
+            const quotaRes = await fetch('/api/quota/increment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ userId: user.id })
+            });
+            const quotaData = await quotaRes.json();
+            if (quotaData.success) {
+              setAiRequestsUsed(quotaData.aiRequestsUsed);
+            }
+          }
+
+          return generatedText;
+        } catch (err) {
+          showToast("Network failure contacting Gemini.", "error");
+          return null;
+        }
+      };
+
+      const renderSidebar = () => {
+        const navItems = [
+          { id: 'dashboard', label: 'Dashboard', icon: 'LayoutDashboard' },
+          { id: 'profile', label: 'Student Profile', icon: 'UserSquare' },
+          { id: 'resume', label: 'AI Resume Builder', icon: 'FileText' },
+          { id: 'coverletter', label: 'Cover Letter', icon: 'Mail' },
+          { id: 'portfolio', label: 'Portfolio Website', icon: 'Globe' }
+        ];
+
+        return (
+          <aside className="w-64 glass-panel bg-slate-900 border-r border-slate-855 flex flex-col justify-between h-screen sticky top-0 no-print">
+            <div className="flex-1 overflow-y-auto px-4 py-6">
+              <div className="flex items-center gap-3 px-3 mb-8">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                  <span className="font-extrabold text-white text-lg">N</span>
+                </div>
+                <div>
+                  <span className="font-bold text-base tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">NXTGEN-RESUME</span>
+                </div>
+              </div>
+              
+              <nav className="space-y-1.5">
+                {navItems.map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                      activeTab === item.id 
+                        ? 'bg-indigo-655 text-white shadow-lg shadow-indigo-650/20' 
+                        : 'text-slate-400 hover:bg-slate-800/40 hover:text-white'
+                    }`}
+                  >
+                    <i data-lucide={item.icon} className="w-4 h-4"></i>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            <div className="p-4 border-t border-slate-855 bg-slate-950/20">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-400 border border-indigo-500/20">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="truncate w-32">
+                    <p className="text-xs font-semibold text-white truncate">{user.name}</p>
+                    <p className="text-[9px] text-slate-500 truncate">Student Login</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={handleLogout}
+                  className="p-1.5 rounded-lg hover:bg-red-500/10 text-slate-400 hover:text-red-400 transition-colors"
+                  title="Sign Out"
+                >
+                  <i data-lucide="LogOut" className="w-4 h-4"></i>
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={toggleTheme}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900/50 text-[10px] font-medium text-slate-300 transition-all"
+                >
+                  <i data-lucide={theme === 'dark' ? 'Sun' : 'Moon'} className="w-3.5 h-3.5"></i>
+                  <span>Theme</span>
+                </button>
+                <button
+                  onClick={() => setShowSettings(true)}
+                  className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900/50 text-[10px] font-medium text-indigo-400 transition-all"
+                >
+                  <i data-lucide="Settings" className="w-3.5 h-3.5"></i>
+                  <span>API Key</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+        );
+      };
+
+      useEffect(() => {
+        if (window.lucide) {
+          window.lucide.createIcons();
+        }
+      });
+
+      // Split Landing Description / Registration page
+      if (!user) {
+        if (!showAuthForm) {
+          return (
+            <div className="min-h-screen flex flex-col justify-between bg-slate-950 relative">
+              {/* Header branding row */}
+              <header className="max-w-6xl mx-auto w-full px-6 py-6 flex justify-between items-center no-print">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                    <span className="font-extrabold text-white text-base">N</span>
+                  </div>
+                  <span className="font-extrabold text-base tracking-tight text-white font-title">NXTGEN-RESUME</span>
+                </div>
+                <div className="flex items-center gap-6 text-xs font-semibold text-slate-400">
+                  <a href="#features" className="hover:text-white transition-colors">Features</a>
+                  <a href="#workflow" className="hover:text-white transition-colors">How it works</a>
+                  <button 
+                    onClick={() => {
+                      setAuthMode('login');
+                      setShowAuthForm(true);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-white transition-all font-semibold"
+                  >
+                    Sign In
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setAuthMode('register');
+                      setShowAuthForm(true);
+                    }}
+                    className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-all font-semibold shadow-lg shadow-indigo-600/20"
+                  >
+                    Register
+                  </button>
+                </div>
+              </header>
+
+              {/* Landing Page Content */}
+              <main className="flex-1 max-w-6xl mx-auto w-full px-6 py-12 md:py-16 space-y-24">
+                
+                {/* Hero Section */}
+                <section className="text-center space-y-6 max-w-3xl mx-auto animate-fade-in pt-6">
+                  <span className="px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+                    🚀 Unleash Your Student Potential
+                  </span>
+                  <h1 className="text-4xl md:text-7xl font-black tracking-tight leading-none text-white font-title">
+                    Your Next-Gen <br />
+                    <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-cyan-400">
+                      Career Asset Engine
+                    </span>
+                  </h1>
+                  <p className="text-sm md:text-lg text-slate-400 font-light leading-relaxed max-w-xl mx-auto">
+                    Generate tailored, ATS-compliant resumes, dynamic hosted web portfolios, and cover letters using advanced student profile mappings.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+                    <button 
+                      onClick={() => {
+                        setAuthMode('register');
+                        setShowAuthForm(true);
+                      }}
+                      className="px-8 py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-xl shadow-indigo-600/35 flex items-center gap-2"
+                    >
+                      <span>Get Started For Free</span>
+                      <i data-lucide="ArrowRight" className="w-4 h-4"></i>
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setAuthMode('login');
+                        setShowAuthForm(true);
+                      }}
+                      className="px-8 py-3.5 bg-white/5 hover:bg-white/10 text-white text-xs font-bold uppercase tracking-wider rounded-xl border border-white/10 transition-all"
+                    >
+                      Access Workspace
+                    </button>
+                  </div>
+                </section>
+
+                {/* Dashboard Showcase Mockup */}
+                <section className="animate-scale-in relative rounded-3xl overflow-hidden border border-slate-850 shadow-2xl bg-slate-900/20 p-4 max-w-4xl mx-auto">
+                  <div className="absolute top-4 left-4 flex gap-1.5 z-20">
+                    <div className="w-2.5 h-2.5 rounded-full bg-rose-500/60"></div>
+                    <div className="w-2.5 h-2.5 rounded-full bg-amber-500/60"></div>
+                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/60"></div>
+                  </div>
+                  <div className="text-center text-[10px] text-slate-500 font-mono tracking-widest uppercase mb-4 z-10 relative">
+                    WORKSPACE PREVIEW
+                  </div>
+                  <div className="glass-panel rounded-2xl overflow-hidden p-6 md:p-8 bg-slate-950/80 border border-slate-800 flex flex-col md:flex-row gap-6">
+                    <div className="w-full md:w-1/3 space-y-4 border-r border-slate-850/50 pr-0 md:pr-6">
+                      <div className="flex items-center gap-3 mb-6">
+                        <div className="w-8 h-8 rounded-lg bg-indigo-650 flex items-center justify-center text-white font-black text-sm">N</div>
+                        <span className="font-bold text-xs text-white">NXTGEN-RESUME</span>
+                      </div>
+                      <div className="space-y-2">
+                        <div className="bg-indigo-650/10 text-indigo-400 p-2 rounded-lg text-xs font-semibold flex items-center gap-2">
+                          <i data-lucide="LayoutDashboard" className="w-4 h-4"></i> Dashboard
+                        </div>
+                        <div className="text-slate-450 p-2 rounded-lg text-xs font-semibold flex items-center gap-2">
+                          <i data-lucide="UserSquare" className="w-4 h-4"></i> Profile Builder
+                        </div>
+                        <div className="text-slate-450 p-2 rounded-lg text-xs font-semibold flex items-center gap-2">
+                          <i data-lucide="FileText" className="w-4 h-4"></i> AI Resume
+                        </div>
+                        <div className="text-slate-450 p-2 rounded-lg text-xs font-semibold flex items-center gap-2">
+                          <i data-lucide="Globe" className="w-4 h-4"></i> Web Portfolio
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex-1 space-y-6">
+                      <div className="flex justify-between items-center pb-4 border-b border-slate-855">
+                        <div>
+                          <h4 className="text-sm font-bold text-white font-title">Student Dashboard</h4>
+                          <p className="text-[10px] text-slate-500">Track and generate your professional credentials</p>
+                        </div>
+                        <span className="text-[10px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold">ONLINE</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-850 flex flex-col items-center justify-center text-center">
+                          <div className="w-12 h-12 rounded-full border-4 border-indigo-505 flex items-center justify-center text-xs font-black text-white mb-2">80%</div>
+                          <span className="text-[10px] font-bold text-slate-400">Profile Complete</span>
+                        </div>
+                        <div className="bg-slate-900/40 p-4 rounded-xl border border-slate-850 flex flex-col items-center justify-center text-center">
+                          <div className="w-12 h-12 rounded-full border-4 border-purple-505 flex items-center justify-center text-xs font-black text-white mb-2">10/10</div>
+                          <span className="text-[10px] font-bold text-slate-400">AI Quotas Available</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Features Section */}
+                <section id="features" className="space-y-12">
+                  <div className="text-center space-y-3">
+                    <h2 className="text-2xl md:text-4xl font-extrabold text-white font-title">Craft Everything Recruiter Needs</h2>
+                    <p className="text-xs md:text-sm text-slate-450 max-w-md mx-auto">Create beautiful documents and online pages completely offline or optimize with state-of-the-art AI features.</p>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="glass-panel p-8 rounded-3xl border border-slate-850 hover:border-slate-800 transition-all space-y-4">
+                      <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center">
+                        <i data-lucide="FileText" className="w-6 h-6 text-indigo-400"></i>
+                      </div>
+                      <h3 className="text-lg font-bold text-white font-title">A4 Resume Builder</h3>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Design and print recruiter-approved resumes instantly. Toggle between **Minimalist, Creative, Modern,** or **Executive** layout templates. Works offline and is ready for PDF export or immediate browser A4 printing.
+                      </p>
+                    </div>
+
+                    <div className="glass-panel p-8 rounded-3xl border border-slate-850 hover:border-slate-800 transition-all space-y-4">
+                      <div className="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
+                        <i data-lucide="Globe" className="w-6 h-6 text-purple-400"></i>
+                      </div>
+                      <h3 className="text-lg font-bold text-white font-title">Dynamic Portfolio Hosting</h3>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Convert your student profile into a gorgeous web resume. Serve it dynamically on the local server at `http://localhost:3000/portfolio/username` for recruiters to view live at any time.
+                      </p>
+                    </div>
+
+                    <div className="glass-panel p-8 rounded-3xl border border-slate-850 hover:border-slate-800 transition-all space-y-4">
+                      <div className="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+                        <i data-lucide="Mail" className="w-6 h-6 text-cyan-400"></i>
+                      </div>
+                      <h3 className="text-lg font-bold text-white font-title">Cover Letter Compiler</h3>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Generate custom formal cover letters mapping your experiences directly to specific internship postings. Write offline from a template, or let Gemini AI customize the language dynamically.
+                      </p>
+                    </div>
+
+                    <div className="glass-panel p-8 rounded-3xl border border-slate-850 hover:border-slate-800 transition-all space-y-4">
+                      <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                        <i data-lucide="Cpu" className="w-6 h-6 text-emerald-400"></i>
+                      </div>
+                      <h3 className="text-lg font-bold text-white font-title">Bring Your Own Key (BYOK)</h3>
+                      <p className="text-xs text-slate-400 leading-relaxed">
+                        Enjoy 10 free owner-funded Gemini AI optimization calls. Once exhausted, insert your own Gemini API key inside the dashboard settings to get unlimited AI revisions directly from your browser.
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Workflow Section */}
+                <section id="workflow" className="space-y-12 max-w-4xl mx-auto">
+                  <div className="text-center space-y-3">
+                    <h2 className="text-2xl md:text-4xl font-extrabold text-white font-title">Seamless Workflow</h2>
+                    <p className="text-xs md:text-sm text-slate-455">Go from raw student details to application-ready assets in 3 steps.</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
+                    <div className="space-y-3">
+                      <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto text-xs font-bold text-indigo-400">1</div>
+                      <h4 className="font-bold text-white text-sm font-title">Fill Student Profile</h4>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">Add academics, work experience, projects, skills and certifications in our tabbed builder.</p>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto text-xs font-bold text-indigo-400">2</div>
+                      <h4 className="font-bold text-white text-sm font-title">Select & AI Optimize</h4>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">Select layouts and run optional Gemini AI adjustments to rewrite bullet points with impact words.</p>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto text-xs font-bold text-indigo-400">3</div>
+                      <h4 className="font-bold text-white text-sm font-title">Download & Deploy</h4>
+                      <p className="text-[11px] text-slate-500 leading-relaxed">Print straight to PDF or publish your dynamic live website portfolio instantly to the web.</p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Call To Action banner */}
+                <section className="glass-panel p-10 md:p-16 rounded-3xl border border-slate-850 bg-gradient-to-br from-indigo-950/20 via-slate-900/40 to-slate-900/10 text-center space-y-6 max-w-4xl mx-auto relative overflow-hidden">
+                  <div className="absolute inset-0 bg-grid opacity-30"></div>
+                  <h2 className="text-2xl md:text-5xl font-black text-white font-title tracking-tight relative z-10">Ready to build your job-winning credentials?</h2>
+                  <p className="text-xs md:text-sm text-slate-400 max-w-md mx-auto relative z-10 leading-relaxed">
+                    Create your NXTGEN-RESUME account and access the workspace dashboard right now. Start preparing your next dream application.
+                  </p>
+                  <div className="relative z-10 pt-2">
+                    <button 
+                      onClick={() => {
+                        setAuthMode('register');
+                        setShowAuthForm(true);
+                      }}
+                      className="px-8 py-3.5 bg-indigo-650 hover:bg-indigo-600 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-xl shadow-indigo-600/35"
+                    >
+                      Create Access Credentials
+                    </button>
+                  </div>
+                </section>
+
+              </main>
+
+              {/* Footer */}
+              <footer className="border-t border-slate-850/40 bg-black/20 py-8 text-center text-xs text-slate-500 no-print">
+                <p>&copy; {new Date().getFullYear()} NXTGEN-RESUME. Crafted locally for student career placement enhancement.</p>
+              </footer>
+            </div>
+          );
+        } else {
+          // If showAuthForm is true, we display the beautiful centered Login/Register form
+          return (
+            <div className="min-h-screen flex flex-col justify-between bg-slate-950 relative">
+              {/* Header branding row */}
+              <header className="max-w-6xl mx-auto w-full px-6 py-6 flex justify-between items-center no-print">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+                    <span className="font-extrabold text-white text-base">N</span>
+                  </div>
+                  <span className="font-extrabold text-base tracking-tight text-white font-title">NXTGEN-RESUME</span>
+                </div>
+                <div>
+                  <button 
+                    onClick={() => setShowAuthForm(false)}
+                    className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-white transition-all text-xs font-semibold flex items-center gap-2"
+                  >
+                    <i data-lucide="ArrowLeft" className="w-3.5 h-3.5"></i>
+                    <span>Back to Home</span>
+                  </button>
+                </div>
+              </header>
+
+              {/* Login card container */}
+              <main className="flex-1 flex items-center justify-center px-6 py-12 md:py-20 max-w-md mx-auto w-full">
+                <div className="glass-panel p-8 rounded-3xl border border-slate-850 shadow-2xl relative overflow-hidden bg-slate-900/40 w-full animate-scale-in">
+                  <div className="text-center mb-6">
+                    <h3 className="text-xl font-bold text-white">{authMode === 'login' ? 'Access Space' : 'Create Access'}</h3>
+                    <p className="text-[11px] text-slate-500 mt-1">Unlock NXTGEN resume and portfolio workspaces</p>
+                  </div>
+
+                  <form onSubmit={handleAuth} className="space-y-4">
+                    {authMode === 'register' && (
+                      <div>
+                        <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Student Name</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Alex Mercer"
+                          value={authName}
+                          onChange={(e) => setAuthName(e.target.value)}
+                          className="w-full glass-input rounded-xl px-4 py-2.5 text-xs font-semibold"
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Email Address</label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="student@nxtgen.ai"
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
+                        className="w-full glass-input rounded-xl px-4 py-2.5 text-xs font-semibold"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+                      <input
+                        type="password"
+                        required
+                        placeholder="••••••••"
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        className="w-full glass-input rounded-xl px-4 py-2.5 text-xs font-semibold"
+                      />
+                    </div>
+
+                    {authError && (
+                      <p className="text-[11px] font-medium text-rose-500 bg-rose-500/10 p-2.5 rounded-lg">{authError}</p>
+                    )}
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 bg-indigo-650 hover:bg-indigo-600 text-xs font-bold uppercase tracking-wider rounded-xl text-white transition-all shadow-lg shadow-indigo-600/30"
+                    >
+                      {authMode === 'login' ? 'Launch Workspace' : 'Submit Credentials'}
+                    </button>
+                  </form>
+
+                  <div className="mt-6 text-center border-t border-slate-850 pt-4">
+                    <button
+                      onClick={() => {
+                        setAuthMode(authMode === 'login' ? 'register' : 'login');
+                        setAuthError('');
+                      }}
+                      className="text-xs font-semibold text-indigo-400 hover:underline"
+                    >
+                      {authMode === 'login' ? "New student? Create account" : 'Already registered? Login'}
+                    </button>
+                  </div>
+                </div>
+              </main>
+
+              {/* Footer */}
+              <footer className="border-t border-slate-850/40 bg-black/20 py-8 text-center text-xs text-slate-500 no-print">
+                <p>&copy; {new Date().getFullYear()} NXTGEN-RESUME. Crafted locally for student career placement enhancement.</p>
+              </footer>
+            </div>
+          );
+        }
+      }
+
+      return (
+        <div className="flex min-h-screen bg-slate-950 text-slate-100">
+          {toast && (
+            <div className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl border text-xs font-semibold animate-fade-in ${
+              toast.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' :
+              toast.type === 'error' ? 'bg-rose-500/10 border-rose-500/20 text-rose-400' :
+              'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
+            }`}>
+              <span>{toast.message}</span>
+            </div>
+          )}
+
+          {quotaExceededShow && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+              <div className="glass-panel p-8 rounded-2xl max-w-md w-full border border-slate-800 space-y-6 animate-scale-in">
+                <h3 className="text-xl font-bold text-indigo-400">AI Quota Limit Reached</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  You have exhausted your 10 free AI generation requests. To unlock unlimited requests, please **Contact the Owner** (owner@nxtgen.ai) or toggle on **"Use My Gemini API Key"** in settings to use your own personal API key.
+                </p>
+                <div className="flex gap-4">
+                  <button 
+                    onClick={() => {
+                      setQuotaExceededShow(false);
+                      setShowSettings(true);
+                    }} 
+                    className="flex-1 py-2.5 bg-indigo-655 hover:bg-indigo-600 rounded-lg text-white font-semibold text-xs transition-all"
+                  >
+                    Go to settings
+                  </button>
+                  <button 
+                    onClick={() => setQuotaExceededShow(false)} 
+                    className="flex-1 py-2.5 bg-slate-900 border border-slate-800 hover:bg-slate-800 rounded-lg text-slate-400 text-xs transition-all"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showSettings && (
+            <div className="fixed inset-0 z-40 flex justify-end bg-black/50 backdrop-blur-xs">
+              <div className="glass-panel w-96 h-screen p-8 border-l border-slate-800 flex flex-col justify-between animate-fade-in bg-slate-900">
+                <div className="space-y-6">
+                  <div className="flex justify-between items-center border-b border-slate-855 pb-3">
+                    <h2 className="text-lg font-bold text-white">API Configurations</h2>
+                    <button onClick={() => setShowSettings(false)} className="text-slate-400 hover:text-white">✕</button>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">Enable Personal API Key</label>
+                      <div className="flex items-center gap-2">
+                        <input 
+                          type="checkbox" 
+                          id="use_personal_key" 
+                          checked={usePersonalKey}
+                          onChange={(e) => {
+                            setUsePersonalKey(e.target.checked);
+                            localStorage.setItem('cf_use_personal_key', e.target.checked);
+                            showToast(e.target.checked ? "Bypassing limit with personal key" : "Using platform quota limit", "info");
+                          }}
+                          className="w-4 h-4 rounded accent-indigo-600 bg-slate-950 border border-slate-800"
+                        />
+                        <label htmlFor="use_personal_key" className="text-xs text-slate-350">Use my Gemini Key (Bypasses Limit)</label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">Your Gemini API Key</label>
+                      <input 
+                        type="password" 
+                        placeholder="AIzaSy..." 
+                        value={personalApiKey} 
+                        onChange={(e) => {
+                          setPersonalApiKey(e.target.value);
+                          localStorage.setItem('cf_user_api_key', e.target.value);
+                        }}
+                        className="w-full glass-input rounded-lg px-3 py-2 text-xs"
+                      />
+                      <span className="text-[10px] text-slate-500 block leading-normal">Your key remains securely in browser storage.</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button onClick={() => setShowSettings(false)} className="w-full py-2.5 bg-slate-955 hover:bg-slate-900 rounded-lg text-slate-400 font-semibold text-xs border border-slate-855">Close Settings</button>
+              </div>
+            </div>
+          )}
+
+          {renderSidebar()}
+
+          <main className="flex-1 overflow-y-auto px-8 py-10 relative">
+            <div className="absolute top-0 right-0 w-96 h-96 bg-indigo-500/5 rounded-full blur-3xl -z-10"></div>
+            
+            {activeTab === 'dashboard' && (
+              <DashboardTab profile={profile} documents={documents} setActiveTab={setActiveTab} aiRequestsUsed={aiRequestsUsed} usePersonalKey={usePersonalKey} setShowSettings={setShowSettings} />
+            )}
+            
+            {activeTab === 'profile' && (
+              <ProfileTab profile={profile} saveProfile={saveProfile} />
+            )}
+
+            {activeTab === 'resume' && (
+              <ResumeTab profile={profile} generateAICall={generateAICall} showToast={showToast} />
+            )}
+
+            {activeTab === 'coverletter' && (
+              <CoverLetterTab profile={profile} generateAICall={generateAICall} showToast={showToast} user={user} />
+            )}
+
+            {activeTab === 'portfolio' && (
+              <PortfolioTab profile={profile} generateAICall={generateAICall} showToast={showToast} user={user} fetchDocuments={fetchDocuments} />
+            )}
+          </main>
+        </div>
+      );
+    }
+
+    // 1. Dashboard Tab Component
+    function DashboardTab({ profile, documents, setActiveTab, aiRequestsUsed, usePersonalKey, setShowSettings }) {
+      const completeness = () => {
+        let score = 20;
+        if (profile.personal?.fullName && profile.personal?.email) score += 20;
+        if (profile.education?.length > 0) score += 20;
+        if (profile.skills?.technical?.length > 0) score += 20;
+        if (profile.projects?.length > 0) score += 20;
+        return score;
+      };
+
+      const resumeCount = documents.filter(d => d.type === 'resume').length;
+      const coverCount = documents.filter(d => d.type === 'cover_letter').length;
+      const portfolioCount = documents.filter(d => d.type === 'portfolio').length;
+
+      const quotaPercent = Math.min(100, (aiRequestsUsed / 10) * 100);
+
+      return (
+        <div className="animate-fade-in space-y-8">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">NXTGEN Workspace</h1>
+              <p className="text-slate-400 mt-1">Compile high-quality, ATS-optimized credentials instantly.</p>
+            </div>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/60 border border-slate-850 text-xs font-semibold shadow-inner backdrop-blur-md">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 pulse-indicator"></span>
+              <span className="text-slate-350">Workspace Connected</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="glass-panel p-6 rounded-2xl flex flex-col items-center justify-center py-8">
+              <RadialProgress 
+                percent={completeness()} 
+                label="Profile Strength" 
+                subtitle="Based on completed sections" 
+                color="stroke-indigo-500"
+              />
+            </div>
+
+            <div className="glass-panel p-6 rounded-2xl flex flex-col items-center justify-center py-8">
+              <RadialProgress 
+                percent={usePersonalKey ? 100 : quotaPercent} 
+                label="AI Quota Used" 
+                subtitle={usePersonalKey ? "BYOK Bypass Enabled" : `${aiRequestsUsed} of 10 requests`} 
+                color={usePersonalKey ? "stroke-emerald-500" : (quotaPercent >= 100 ? "stroke-rose-500" : "stroke-purple-500")}
+              />
+            </div>
+
+            <div className="glass-panel p-6 rounded-2xl flex flex-col items-center justify-center py-8 text-center space-y-3">
+              <div className="w-20 h-20 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                <i data-lucide={portfolioCount > 0 ? "Server" : "FileText"} className={`w-10 h-10 ${portfolioCount > 0 ? 'text-emerald-400' : 'text-slate-500'}`}></i>
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider">Deploy Status</h4>
+                <p className="text-[10px] text-slate-500 mt-0.5">Static portfolio host status</p>
+                <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border mt-3 ${
+                  portfolioCount > 0 
+                    ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-455' 
+                    : 'bg-slate-900 border-slate-850 text-slate-500'
+                }`}>
+                  {portfolioCount > 0 ? 'ONLINE' : 'NOT RUNNING'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="glass-panel p-8 rounded-2xl md:col-span-2 space-y-6">
+              <h3 className="text-lg font-bold text-white">Milestone Steps</h3>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-3.5 bg-slate-900/30 rounded-xl border border-slate-850 hover:bg-slate-900/50 transition-colors">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${completeness() > 40 ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-900 text-slate-600'}`}>✓</span>
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Fill Career Profile details</h4>
+                      <p className="text-xs text-slate-400">Save details to enable static layouts & exports</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setActiveTab('profile')} className="px-3.5 py-1.5 bg-slate-955 hover:bg-slate-900 border border-slate-850 text-xs font-semibold rounded-lg text-indigo-400">Edit Info</button>
+                </div>
+
+                <div className="flex items-center justify-between p-3.5 bg-slate-900/30 rounded-xl border border-slate-850 hover:bg-slate-900/50 transition-colors">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${resumeCount > 0 ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-900 text-slate-600'}`}>✓</span>
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Generate ATS PDF Resume</h4>
+                      <p className="text-xs text-slate-400">View and print static resume templates</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setActiveTab('resume')} className="px-3.5 py-1.5 bg-slate-955 hover:bg-slate-900 border border-slate-850 text-xs font-semibold rounded-lg text-indigo-400">Open Builder</button>
+                </div>
+
+                <div className="flex items-center justify-between p-3.5 bg-slate-900/30 rounded-xl border border-slate-850 hover:bg-slate-900/50 transition-colors">
+                  <div className="flex items-center gap-3">
+                    <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${portfolioCount > 0 ? 'bg-indigo-500/20 text-indigo-400' : 'bg-slate-900 text-slate-600'}`}>✓</span>
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">Generate Dynamic Student Portfolio</h4>
+                      <p className="text-xs text-slate-400">Launch dynamic web portfolio layout</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setActiveTab('portfolio')} className="px-3.5 py-1.5 bg-slate-955 hover:bg-slate-900 border border-slate-850 text-xs font-semibold rounded-lg text-indigo-400">Open Builder</button>
+                </div>
+              </div>
+            </div>
+
+            <div className="glass-panel p-8 rounded-2xl space-y-6">
+              <h3 className="text-lg font-bold text-white">Created Documents</h3>
+              {documents.length === 0 ? (
+                <div className="text-center py-12 text-slate-500 text-xs">
+                  <p>No documents generated yet.</p>
+                </div>
+              ) : (
+                <div className="space-y-3.5 overflow-y-auto max-h-[220px]">
+                  {documents.map(doc => (
+                    <div key={doc.id} className="p-3 bg-slate-955/45 border border-slate-850 rounded-lg flex justify-between items-center text-xs hover:border-slate-800 transition-colors">
+                      <div>
+                        <span className="font-semibold text-white block truncate w-32">{doc.title}</span>
+                        <span className="text-[9px] uppercase font-bold text-slate-500 block">{doc.type.replace('_', ' ')}</span>
+                      </div>
+                      {doc.type === 'portfolio' ? (
+                        <a 
+                          href={`/portfolio/${profile.personal?.fullName?.toLowerCase().replace(/\s+/g, '') || 'demo'}`} 
+                          target="_blank" 
+                          className="px-2.5 py-1 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 hover:bg-indigo-500/25 rounded"
+                        >
+                          Visit
+                        </a>
+                      ) : (
+                        <button 
+                          onClick={() => setActiveTab(doc.type.replace('_', ''))} 
+                          className="px-2.5 py-1 bg-slate-955 border border-slate-850 rounded hover:bg-slate-850 text-slate-355"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 2. Profile Builder Tab Component
+    function ProfileTab({ profile, saveProfile }) {
+      const [currentSection, setCurrentSection] = useState('personal');
+      const [personal, setPersonal] = useState({ ...profile.personal });
+      const [education, setEducation] = useState([...profile.education]);
+      const [skills, setSkills] = useState({ 
+        technical: profile.skills?.technical?.join(', ') || '',
+        soft: profile.skills?.soft?.join(', ') || '',
+        tools: profile.skills?.tools?.join(', ') || ''
+      });
+      const [projects, setProjects] = useState([...profile.projects]);
+      const [experience, setExperience] = useState([...profile.experience]);
+      const [certifications, setCertifications] = useState([...profile.certifications]);
+      const [achievements, setAchievements] = useState([...profile.achievements]);
+      const [careerGoal, setCareerGoal] = useState(profile.careerGoal || '');
+
+      const handlePersonalChange = (e) => {
+        setPersonal({ ...personal, [e.target.name]: e.target.value });
+      };
+
+      const handleEducationChange = (idx, field, value) => {
+        const list = [...education];
+        list[idx][field] = value;
+        setEducation(list);
+      };
+
+      const addEducation = () => {
+        setEducation([...education, { institution: '', degree: '', branch: '', cgpa: '', graduationYear: '' }]);
+      };
+
+      const removeEducation = (idx) => {
+        setEducation(education.filter((_, i) => i !== idx));
+      };
+
+      const handleProjectChange = (idx, field, value) => {
+        const list = [...projects];
+        list[idx][field] = value;
+        setProjects(list);
+      };
+
+      const addProject = () => {
+        setProjects([...projects, { title: '', description: '', technologies: '', github: '', live: '' }]);
+      };
+
+      const removeProject = (idx) => {
+        setProjects(projects.filter((_, i) => i !== idx));
+      };
+
+      const handleExperienceChange = (idx, field, value) => {
+        const list = [...experience];
+        list[idx][field] = value;
+        setExperience(list);
+      };
+
+      const addExperience = () => {
+        setExperience([...experience, { role: '', company: '', duration: '', description: '' }]);
+      };
+
+      const removeExperience = (idx) => {
+        setExperience(experience.filter((_, i) => i !== idx));
+      };
+
+      const handleCertChange = (idx, field, value) => {
+        const list = [...certifications];
+        list[idx][field] = value;
+        setCertifications(list);
+      };
+
+      const addCert = () => {
+        setCertifications([...certifications, { name: '', issuer: '', date: '' }]);
+      };
+
+      const removeCert = (idx) => {
+        setCertifications(certifications.filter((_, i) => i !== idx));
+      };
+
+      const handleAchChange = (idx, field, value) => {
+        const list = [...achievements];
+        list[idx][field] = value;
+        setAchievements(list);
+      };
+
+      const addAch = () => {
+        setAchievements([...achievements, { name: '', description: '' }]);
+      };
+
+      const removeAch = (idx) => {
+        setAchievements(achievements.filter((_, i) => i !== idx));
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const updated = {
+          personal,
+          education,
+          skills: {
+            technical: skills.technical.split(',').map(s => s.trim()).filter(s => s.length > 0),
+            soft: skills.soft.split(',').map(s => s.trim()).filter(s => s.length > 0),
+            tools: skills.tools.split(',').map(s => s.trim()).filter(s => s.length > 0)
+          },
+          projects,
+          experience,
+          certifications,
+          achievements,
+          careerGoal
+        };
+        saveProfile(updated);
+      };
+
+      const tabs = [
+        { id: 'personal', label: 'Personal' },
+        { id: 'education', label: 'Academic' },
+        { id: 'skills', label: 'Skills' },
+        { id: 'projects', label: 'Projects' },
+        { id: 'experience', label: 'Work' },
+        { id: 'certs', label: 'Credentials' }
+      ];
+
+      return (
+        <div className="animate-fade-in space-y-6">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Student Profile Builder</h1>
+            <p className="text-slate-400 mt-1">Configure profile details. Feeds dynamically to the templates offline.</p>
+          </div>
+
+          <div className="flex border-b border-slate-850 gap-2 no-print bg-slate-900/40 p-1.5 rounded-xl border w-fit">
+            {tabs.map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCurrentSection(tab.id)}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold tracking-wider transition-all ${
+                  currentSection === tab.id 
+                    ? 'bg-indigo-650 text-white shadow-md' 
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6 pb-24 max-w-4xl animate-scale-in">
+            {currentSection === 'personal' && (
+              <div className="glass-panel p-6 rounded-2xl space-y-4">
+                <h2 className="text-lg font-bold border-b border-slate-800 pb-2 text-indigo-400">Contact & Role</h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Full Name</label>
+                    <input type="text" name="fullName" value={personal.fullName} onChange={handlePersonalChange} required className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Email</label>
+                    <input type="email" name="email" value={personal.email} onChange={handlePersonalChange} required className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Phone</label>
+                    <input type="text" name="phone" value={personal.phone} onChange={handlePersonalChange} className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Location</label>
+                    <input type="text" name="location" value={personal.location} onChange={handlePersonalChange} className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">LinkedIn Link</label>
+                    <input type="url" name="linkedin" value={personal.linkedin} onChange={handlePersonalChange} className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">GitHub Link</label>
+                    <input type="url" name="github" value={personal.github} onChange={handlePersonalChange} className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Target Role Objective</label>
+                    <input type="text" value={careerGoal} onChange={(e) => setCareerGoal(e.target.value)} placeholder="e.g. Frontend Intern, Junior Developer" className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs font-medium" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentSection === 'education' && (
+              <div className="glass-panel p-6 rounded-2xl space-y-4">
+                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                  <h2 className="text-lg font-bold text-indigo-400">Education Timeline</h2>
+                  <button type="button" onClick={addEducation} className="px-3 py-1 bg-indigo-655/10 hover:bg-indigo-600/25 text-indigo-400 rounded text-[10px] font-semibold transition-colors">+ Add Education</button>
+                </div>
+                {education.map((edu, idx) => (
+                  <div key={idx} className="p-4 bg-slate-900/30 rounded-xl border border-slate-850 relative space-y-4">
+                    <button type="button" onClick={() => removeEducation(idx)} className="absolute top-4 right-4 text-xs font-semibold text-rose-500 hover:underline">Remove</button>
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                      <div className="md:col-span-2">
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Institution</label>
+                        <input type="text" value={edu.institution} onChange={(e) => handleEducationChange(idx, 'institution', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-505 mb-1 font-bold">Degree</label>
+                        <input type="text" value={edu.degree} onChange={(e) => handleEducationChange(idx, 'degree', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-505 mb-1 font-bold">Branch</label>
+                        <input type="text" value={edu.branch} onChange={(e) => handleEducationChange(idx, 'branch', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-505 mb-1 font-bold">CGPA</label>
+                            <input type="text" value={edu.cgpa} onChange={(e) => handleEducationChange(idx, 'cgpa', e.target.value)} className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-505 mb-1 font-bold">Year</label>
+                            <input type="text" value={edu.graduationYear} onChange={(e) => handleEducationChange(idx, 'graduationYear', e.target.value)} className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {currentSection === 'skills' && (
+              <div className="glass-panel p-6 rounded-2xl space-y-4">
+                <h2 className="text-lg font-bold border-b border-slate-800 pb-2 text-indigo-400">Toolbox Skills</h2>
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-505 mb-1">Technical Skills (comma separated)</label>
+                    <textarea value={skills.technical} onChange={(e) => setSkills({ ...skills, technical: e.target.value })} placeholder="HTML, CSS, JavaScript, React, Node.js" className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs h-20" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-505 mb-1">Soft Skills (comma separated)</label>
+                    <textarea value={skills.soft} onChange={(e) => setSkills({ ...skills, soft: e.target.value })} placeholder="Collaboration, Leadership, Public Speaking" className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs h-20" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-550 mb-1">Tools & Technology (comma separated)</label>
+                    <textarea value={skills.tools} onChange={(e) => setSkills({ ...skills, tools: e.target.value })} placeholder="GitHub, Figma, VS Code" className="w-full glass-input rounded-lg px-3.5 py-2.5 text-xs h-20" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentSection === 'projects' && (
+              <div className="glass-panel p-6 rounded-2xl space-y-4">
+                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                  <h2 className="text-lg font-bold text-indigo-400">Projects Portfolio</h2>
+                  <button type="button" onClick={addProject} className="px-3 py-1 bg-indigo-650/10 hover:bg-indigo-600/25 text-indigo-400 rounded text-[10px] font-semibold transition-colors">+ Add Project</button>
+                </div>
+                {projects.map((proj, idx) => (
+                  <div key={idx} className="p-4 bg-slate-900/30 rounded-xl border border-slate-850 relative space-y-4">
+                    <button type="button" onClick={() => removeProject(idx)} className="absolute top-4 right-4 text-xs font-semibold text-rose-500 hover:underline">Remove</button>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Project Title</label>
+                        <input type="text" value={proj.title} onChange={(e) => handleProjectChange(idx, 'title', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Tech Stack</label>
+                        <input type="text" value={proj.technologies} onChange={(e) => handleProjectChange(idx, 'technologies', e.target.value)} placeholder="React, Node.js" className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div className="md:col-span-2">
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Description</label>
+                        <textarea value={proj.description} onChange={(e) => handleProjectChange(idx, 'description', e.target.value)} rows="3" className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">GitHub Code Link</label>
+                        <input type="url" value={proj.github} onChange={(e) => handleProjectChange(idx, 'github', e.target.value)} className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Live Deploy Link</label>
+                        <input type="url" value={proj.live} onChange={(e) => handleProjectChange(idx, 'live', e.target.value)} className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {currentSection === 'experience' && (
+              <div className="glass-panel p-6 rounded-2xl space-y-4">
+                <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                  <h2 className="text-lg font-bold text-indigo-400">Internship Timelines</h2>
+                  <button type="button" onClick={addExperience} className="px-3 py-1 bg-indigo-650/10 hover:bg-indigo-600/25 text-indigo-400 rounded text-[10px] font-semibold transition-colors">+ Add Experience</button>
+                </div>
+                {experience.map((exp, idx) => (
+                  <div key={idx} className="p-4 bg-slate-900/30 rounded-xl border border-slate-855 relative space-y-4">
+                    <button type="button" onClick={() => removeExperience(idx)} className="absolute top-4 right-4 text-xs font-semibold text-rose-500 hover:underline">Remove</button>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Role Title</label>
+                        <input type="text" value={exp.role} onChange={(e) => handleExperienceChange(idx, 'role', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Company</label>
+                        <input type="text" value={exp.company} onChange={(e) => handleExperienceChange(idx, 'company', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 mb-1 font-bold">Duration</label>
+                        <input type="text" value={exp.duration} onChange={(e) => handleExperienceChange(idx, 'duration', e.target.value)} placeholder="June 2024 - August 2024" className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                      <div className="md:col-span-3">
+                        <label className="block text-[10px] text-slate-505 mb-1 font-bold">Details</label>
+                        <textarea value={exp.description} onChange={(e) => handleExperienceChange(idx, 'description', e.target.value)} rows="3" className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {currentSection === 'certs' && (
+              <div className="glass-panel p-6 rounded-2xl space-y-6">
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 className="text-sm font-bold text-indigo-400">Professional Certifications</h3>
+                    <button type="button" onClick={addCert} className="px-3 py-1 bg-indigo-650/10 hover:bg-indigo-600/25 text-indigo-400 rounded text-[10px] font-semibold transition-colors">+ Add Cert</button>
+                  </div>
+                  {certifications.map((cert, idx) => (
+                    <div key={idx} className="p-4 bg-slate-900/30 rounded-xl border border-slate-850 relative space-y-4">
+                      <button type="button" onClick={() => removeCert(idx)} className="absolute top-4 right-4 text-xs font-semibold text-rose-500 hover:underline">Remove</button>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                          <label className="block text-[10px] text-slate-500 mb-1 font-bold">Cert Name</label>
+                          <input type="text" value={cert.name} onChange={(e) => handleCertChange(idx, 'name', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-500 mb-1 font-bold">Issuer</label>
+                          <input type="text" value={cert.issuer} onChange={(e) => handleCertChange(idx, 'issuer', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-505 mb-1 font-bold">Date Issued</label>
+                          <input type="text" value={cert.date} onChange={(e) => handleCertChange(idx, 'date', e.target.value)} className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h3 className="text-sm font-bold text-indigo-400">Student Honors & Hackathons</h3>
+                    <button type="button" onClick={addAch} className="px-3 py-1 bg-indigo-650/10 hover:bg-indigo-600/25 text-indigo-400 rounded text-[10px] font-semibold transition-colors">+ Add Award</button>
+                  </div>
+                  {achievements.map((ach, idx) => (
+                    <div key={idx} className="p-4 bg-slate-900/30 rounded-xl border border-slate-850 relative space-y-4">
+                      <button type="button" onClick={() => removeAch(idx)} className="absolute top-4 right-4 text-xs font-semibold text-rose-500 hover:underline">Remove</button>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[10px] text-slate-505 mb-1 font-bold">Award / Hackathon</label>
+                          <input type="text" value={ach.name} onChange={(e) => handleAchChange(idx, 'name', e.target.value)} required className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-505 mb-1 font-bold">Details</label>
+                          <input type="text" value={ach.description} onChange={(e) => handleAchChange(idx, 'description', e.target.value)} className="w-full glass-input rounded-lg px-3 py-2 text-xs" />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-between">
+              <button 
+                type="submit" 
+                className="px-6 py-3 bg-indigo-650 hover:bg-indigo-600 rounded-xl text-white font-semibold shadow-lg shadow-indigo-600/20 text-xs tracking-wider uppercase"
+              >
+                Save Student Profile
+              </button>
+              
+              <div className="flex gap-2">
+                {currentSection !== 'personal' && (
+                  <button 
+                    type="button" 
+                    onClick={() => {
+                      const prevIdx = tabs.findIndex(t => t.id === currentSection) - 1;
+                      setCurrentSection(tabs[prevIdx].id);
+                    }}
+                    className="px-4 py-2 bg-slate-900 border border-slate-850 hover:bg-slate-800 rounded-xl text-xs font-semibold text-slate-400"
+                  >
+                    Back
+                  </button>
+                )}
+                {currentSection !== 'certs' && (
+                  <button 
+                    type="button" 
+                    onClick={() => {
+                      const nextIdx = tabs.findIndex(t => t.id === currentSection) + 1;
+                      setCurrentSection(tabs[nextIdx].id);
+                    }}
+                    className="px-4 py-2 bg-slate-900 border border-slate-850 hover:bg-slate-800 rounded-xl text-xs font-semibold text-indigo-400"
+                  >
+                    Next Tab
+                  </button>
+                )}
+              </div>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
+    // 3. AI Resume Tab Component
+    function ResumeTab({ profile, generateAICall, showToast }) {
+      const [template, setTemplate] = useState('minimalist');
+      const [resumeData, setResumeData] = useState({ ...profile });
+      const [loading, setLoading] = useState(false);
+
+      useEffect(() => {
+        setResumeData({ ...profile });
+      }, [profile]);
+
+      const rewriteResume = async () => {
+        setLoading(true);
+        const prompt = `You are a professional ATS resume editor. Review the following student career profile data and rewrite all project descriptions and internship bullet points to make them highly compelling, action-oriented, and tailored for maximum readability by recruiters. Keep the output as a valid JSON object matching the input keys exactly. Do not output markdown code tags.
+        Profile JSON: ${JSON.stringify(resumeData)}`;
+
+        const res = await generateAICall(prompt, 'resume_rewrite');
+        if (res) {
+          try {
+            const clean = res.replace(/```json/g, '').replace(/```/g, '').trim();
+            const parsed = JSON.parse(clean);
+            setResumeData(parsed);
+            showToast("Resume optimized by AI!", "success");
+          } catch (e) {
+            showToast("Failed to parse optimized profile.", "error");
+          }
+        }
+        setLoading(false);
+      };
+
+      return (
+        <div className="animate-fade-in space-y-6">
+          <div className="flex justify-between items-center no-print">
+            <div>
+              <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Resume Workbench</h1>
+              <p className="text-slate-400 mt-1">Compile static A4 resume layouts offline, or run AI optimizations to polish project bullet points.</p>
+            </div>
+            <div className="flex gap-3">
+              <button 
+                onClick={rewriteResume} 
+                disabled={loading}
+                className="px-4 py-2.5 bg-slate-900/60 border border-slate-850 hover:bg-slate-800 text-indigo-400 rounded-xl text-xs font-semibold flex items-center gap-2"
+              >
+                <i data-lucide="Sparkles" className="w-3.5 h-3.5"></i>
+                <span>{loading ? 'Optimizing...' : 'Optimize Bullet Points with AI'}</span>
+              </button>
+              <button 
+                onClick={() => window.print()}
+                className="px-4 py-2.5 bg-indigo-650 hover:bg-indigo-605 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-lg shadow-indigo-605/20"
+              >
+                <i data-lucide="Printer" className="w-3.5 h-3.5"></i>
+                <span>Export PDF / Print</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex gap-2.5 no-print bg-slate-900/40 p-1 rounded-xl border border-slate-850 w-fit">
+            {['minimalist', 'creative', 'modern', 'executive'].map(t => (
+              <button
+                key={t}
+                onClick={() => setTemplate(t)}
+                className={`px-4 py-2 rounded-lg text-xs font-semibold capitalize transition-all ${
+                  template === t 
+                    ? 'bg-indigo-650 text-white shadow' 
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          <div className="bg-slate-900/35 border border-slate-850/60 rounded-3xl p-8 max-w-4xl mx-auto shadow-2xl relative overflow-hidden min-h-[800px] no-print">
+            <div className="absolute top-4 left-4 flex gap-1.5 no-print">
+              <div className="w-2.5 h-2.5 rounded-full bg-rose-500/60"></div>
+              <div className="w-2.5 h-2.5 rounded-full bg-amber-500/60"></div>
+              <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/60"></div>
+            </div>
+            <span className="absolute top-3.5 left-16 text-[10px] text-slate-500 font-mono tracking-widest no-print uppercase">A4 Page Sandbox</span>
+
+            <div className="paper-mockup p-12 rounded-2xl max-w-2xl mx-auto shadow-xl print-container mt-6">
+              {template === 'minimalist' && <MinimalistTemplate data={resumeData} />}
+              {template === 'creative' && <CreativeTemplate data={resumeData} />}
+              {template === 'modern' && <ModernTemplate data={resumeData} />}
+              {template === 'executive' && <ExecutiveTemplate data={resumeData} />}
+            </div>
+          </div>
+
+          <div className="hidden print:block print-container">
+            {template === 'minimalist' && <MinimalistTemplate data={resumeData} />}
+            {template === 'creative' && <CreativeTemplate data={resumeData} />}
+            {template === 'modern' && <ModernTemplate data={resumeData} />}
+            {template === 'executive' && <ExecutiveTemplate data={resumeData} />}
+          </div>
+        </div>
+      );
+    }
+
+    // Sub-templates for Resume
+    function MinimalistTemplate({ data }) {
+      return (
+        <div className="space-y-5 font-sans text-[11px] leading-normal text-stone-850">
+          <div className="text-center space-y-1">
+            <h1 className="text-xl font-bold uppercase tracking-wide text-indigo-955 font-title">{data.personal?.fullName || 'Student Name'}</h1>
+            <p className="text-[9px] text-stone-500 font-medium">
+              {data.personal?.location} | {data.personal?.phone} | {data.personal?.email}
+            </p>
+            <div className="flex justify-center gap-3 text-[9px] text-stone-500">
+              {data.personal?.linkedin && <span>LI: {data.personal.linkedin}</span>}
+              {data.personal?.github && <span>GH: {data.personal.github}</span>}
+            </div>
+          </div>
+
+          <hr className="border-stone-200" />
+
+          {data.education?.length > 0 && (
+            <div className="space-y-1.5">
+              <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-950 border-b border-stone-200 pb-0.5 font-title">Education</h2>
+              {data.education.map((edu, idx) => (
+                <div key={idx} className="flex justify-between">
+                  <div>
+                    <span className="font-bold">{edu.institution}</span>
+                    <p>{edu.degree} in {edu.branch}</p>
+                  </div>
+                  <div className="text-right text-stone-500">
+                    <span className="font-semibold">{edu.graduationYear}</span>
+                    <p>GPA: {edu.cgpa}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-955 border-b border-stone-200 pb-0.5 font-title">Skills Overview</h2>
+            <p><span className="font-bold">Technical:</span> {data.skills?.technical?.join(', ')}</p>
+            <p><span className="font-bold">Tools:</span> {data.skills?.tools?.join(', ')}</p>
+            <p><span className="font-bold">Methodologies:</span> {data.skills?.soft?.join(', ')}</p>
+          </div>
+
+          {data.experience?.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-950 border-b border-stone-200 pb-0.5 font-title">Experience</h2>
+              {data.experience.map((exp, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="flex justify-between font-bold">
+                    <span>{exp.role} — <span className="font-normal italic">{exp.company}</span></span>
+                    <span className="font-semibold text-stone-500">{exp.duration}</span>
+                  </div>
+                  <p className="text-stone-650 whitespace-pre-line leading-relaxed text-[10px]">{exp.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {data.projects?.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-955 border-b border-stone-200 pb-0.5 font-title">Key Projects</h2>
+              {data.projects.map((proj, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="flex justify-between font-bold">
+                    <span>{proj.title} <span className="font-normal text-[10px] text-stone-550">({proj.technologies})</span></span>
+                  </div>
+                  <p className="text-stone-655 leading-relaxed text-[10px]">{proj.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function CreativeTemplate({ data }) {
+      return (
+        <div className="grid grid-cols-3 gap-6 font-sans text-[11px] leading-relaxed text-slate-800">
+          <div className="col-span-1 bg-slate-100/80 p-5 -m-12 mr-0 min-h-screen space-y-6 text-slate-700">
+            <div className="space-y-1">
+              <h1 className="text-lg font-bold uppercase tracking-tight text-slate-905 font-title leading-tight">{data.personal?.fullName}</h1>
+              <p className="text-[9px] text-slate-500 italic">Target: {data.careerGoal || 'Internship'}</p>
+            </div>
+            
+            <div className="space-y-2">
+              <h2 className="font-extrabold text-slate-900 border-b border-slate-300 pb-0.5 uppercase text-[9px] tracking-widest">Contact</h2>
+              <p className="break-all">{data.personal?.email}</p>
+              <p>{data.personal?.phone}</p>
+              <p>{data.personal?.location}</p>
+              {data.personal?.linkedin && <p className="truncate">LI: {data.personal.linkedin}</p>}
+              {data.personal?.github && <p className="truncate">GH: {data.personal.github}</p>}
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="font-extrabold text-slate-900 border-b border-slate-300 pb-0.5 uppercase text-[9px] tracking-widest">Skills</h2>
+              <div className="space-y-0.5">
+                <h3 className="font-bold text-slate-808">Technical:</h3>
+                <p className="text-slate-600">{data.skills?.technical?.slice(0, 8).join(', ')}</p>
+              </div>
+              <div className="space-y-0.5">
+                <h3 className="font-bold text-slate-808">Tools:</h3>
+                <p className="text-slate-605">{data.skills?.tools?.slice(0, 8).join(', ')}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-span-2 space-y-5 text-slate-808">
+            {data.education?.length > 0 && (
+              <div className="space-y-2">
+                <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-900 border-b border-indigo-150 pb-0.5">Academic Timeline</h2>
+                {data.education.map((edu, idx) => (
+                  <div key={idx} className="flex justify-between">
+                    <div>
+                      <span className="font-bold text-indigo-950">{edu.institution}</span>
+                      <p>{edu.degree} in {edu.branch}</p>
+                    </div>
+                    <div className="text-right text-slate-500">
+                      <p className="font-semibold">{edu.graduationYear}</p>
+                      <p>GPA: {edu.cgpa}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {data.experience?.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-900 border-b border-indigo-150 pb-0.5">Experience</h2>
+                {data.experience.map((exp, idx) => (
+                  <div key={idx} className="space-y-0.5">
+                    <div className="flex justify-between">
+                      <span className="font-bold text-indigo-950">{exp.role} – <span className="font-normal italic">{exp.company}</span></span>
+                      <span className="text-slate-505 font-semibold">{exp.duration}</span>
+                    </div>
+                    <p className="text-slate-655 text-[10px] leading-normal">{exp.description}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {data.projects?.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-900 border-b border-indigo-150 pb-0.5">Projects Portfolio</h2>
+                {data.projects.map((proj, idx) => (
+                  <div key={idx} className="space-y-0.5">
+                    <div className="flex justify-between">
+                      <span className="font-bold text-indigo-950">{proj.title}</span>
+                      <span className="text-slate-505 italic text-[9px]">{proj.technologies}</span>
+                    </div>
+                    <p className="text-slate-655 text-[10px] leading-normal">{proj.description}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function ModernTemplate({ data }) {
+      return (
+        <div className="space-y-5 font-sans text-[11px] text-slate-800 leading-normal">
+          <div className="flex justify-between items-center border-b-2 border-indigo-500 pb-3">
+            <div>
+              <h1 className="text-2xl font-black text-indigo-950 font-title">{data.personal?.fullName}</h1>
+              <p className="text-slate-500 text-xs font-semibold">{data.careerGoal || 'Software Engineering student'}</p>
+            </div>
+            <div className="text-right text-slate-550 space-y-0.5 text-[9px]">
+              <p>{data.personal?.email}</p>
+              <p>{data.personal?.phone}</p>
+              <p>{data.personal?.location}</p>
+              <div className="flex gap-2 justify-end text-[9px]">
+                {data.personal?.linkedin && <a href={data.personal.linkedin} className="text-indigo-605 hover:underline">LinkedIn</a>}
+                {data.personal?.github && <a href={data.personal.github} className="text-indigo-605 hover:underline">GitHub</a>}
+              </div>
+            </div>
+          </div>
+
+          {data.experience?.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-900 border-l-4 border-indigo-500 pl-2">Professional Experience</h2>
+              {data.experience.map((exp, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="flex justify-between">
+                    <div>
+                      <span className="font-bold">{exp.role}</span> at <span className="font-semibold text-slate-700">{exp.company}</span>
+                    </div>
+                    <span className="text-slate-500 font-semibold">{exp.duration}</span>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed text-[10px]">{exp.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {data.projects?.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-[10px] font-extrabold uppercase tracking-widest text-indigo-900 border-l-4 border-indigo-500 pl-2">Key Projects</h2>
+              {data.projects.map((proj, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="flex justify-between">
+                    <span className="font-bold">{proj.title}</span>
+                    <span className="text-slate-550 italic">{proj.technologies}</span>
+                  </div>
+                  <p className="text-slate-600 leading-relaxed text-[10px]">{proj.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function ExecutiveTemplate({ data }) {
+      return (
+        <div className="space-y-5 font-serif text-[11px] text-stone-900 leading-relaxed">
+          <div className="text-center space-y-1 pb-3 border-b border-stone-300">
+            <h1 className="text-2xl font-normal tracking-wide text-stone-850 font-serif">{data.personal?.fullName}</h1>
+            <p className="text-[9px] text-stone-500 tracking-wider">
+              {data.personal?.email} | {data.personal?.phone} | {data.personal?.location}
+            </p>
+            <div className="flex justify-center gap-3 text-[9px] text-stone-500">
+              {data.personal?.linkedin && <span>LI: {data.personal.linkedin}</span>}
+              {data.personal?.github && <span>GH: {data.personal.github}</span>}
+            </div>
+          </div>
+
+          <div className="space-y-1 bg-stone-50 p-3.5 border border-stone-200 rounded">
+            <h2 className="text-[9px] font-bold uppercase tracking-wider text-stone-750">Executive Profile</h2>
+            <p className="italic text-stone-705 font-serif text-[10px]">Aggressive student career strategist seeking to apply skills in {data.skills?.technical?.slice(0, 3).join(', ') || 'development'} to add value as an intern.</p>
+          </div>
+
+          {data.experience?.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-[9px] font-bold uppercase tracking-wider text-stone-750 border-b border-stone-350 pb-0.5">Experience Timeline</h2>
+              {data.experience.map((exp, idx) => (
+                <div key={idx} className="space-y-0.5">
+                  <div className="flex justify-between font-bold">
+                    <span>{exp.role} — <span className="font-normal italic">{exp.company}</span></span>
+                    <span>{exp.duration}</span>
+                  </div>
+                  <p className="text-stone-650 leading-relaxed text-[10px]">{exp.description}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // 4. Cover Letter Tab Component
+    function CoverLetterTab({ profile, generateAICall, showToast, user }) {
+      const [compName, setCompName] = useState('');
+      const [roleName, setRoleName] = useState('');
+      const [jobDesc, setJobDesc] = useState('');
+      const [letterContent, setLetterContent] = useState('');
+      const [loading, setLoading] = useState(false);
+
+      const generateStaticLetter = () => {
+        if (!compName || !roleName) {
+          showToast("Company name and role are required.", "error");
+          return;
+        }
+        const today = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+        const content = `${today}
+        
+Hiring Manager,
+${compName}
+
+Subject: Application for ${roleName} Position
+
+Dear Hiring Manager,
+
+I am writing to express my strong interest in the ${roleName} opportunity at ${compName}. As a student majoring in ${profile.education?.[0]?.branch || 'Computer Science'} at ${profile.education?.[0]?.institution || 'University'}, I am eager to apply my technical background and problem-solving skills to your team.
+
+My studies have equipped me with skills in ${profile.skills?.technical?.slice(0, 5).join(', ') || 'software development'}. Specifically, my project work such as "${profile.projects?.[0]?.title || 'my recent development projects'}" has given me practical experience with ${profile.projects?.[0]?.technologies || 'modern tools'} where I successfully implemented features and resolved code challenges.
+
+I am highly motivated to contribute to ${compName} and further develop my professional competencies. Thank you for your time and consideration.
+
+Sincerely,
+${profile.personal?.fullName || 'Student Candidate'}
+${profile.personal?.email || ''} | ${profile.personal?.phone || ''}`;
+
+        setLetterContent(content);
+        showToast("Static Cover Letter Compiled!", "success");
+      };
+
+      const generateAILetter = async () => {
+        if (!compName || !roleName) {
+          showToast("Company name and role are required.", "error");
+          return;
+        }
+
+        setLoading(true);
+        const prompt = `You are a professional cover letter writer. Draft a tailored, highly persuasive student cover letter for:
+        - Target Company: ${compName}
+        - Target Role: ${roleName}
+        - Requirements: ${jobDesc}
+        
+        Using student profile context:
+        - Name: ${profile.personal?.fullName}
+        - Education: ${JSON.stringify(profile.education)}
+        - Projects: ${JSON.stringify(profile.projects)}
+        - Skills: ${JSON.stringify(profile.skills)}
+
+        Make it sound confident, modern, and aligned with standard business correspondence. Return only plain text cover letter content.`;
+
+        const res = await generateAICall(prompt, 'cover_letter_generation');
+        if (res) {
+          setLetterContent(res);
+          showToast("Cover Letter Enhanced with AI!", "success");
+
+          await fetch('/api/documents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: user.id,
+              type: 'cover_letter',
+              title: `Cover Letter - ${compName}`,
+              content: { letter: res, company: compName, role: roleName }
+            })
+          });
+        }
+        setLoading(false);
+      };
+
+      return (
+        <div className="animate-fade-in space-y-6">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Cover Letter Workbench</h1>
+            <p className="text-slate-400 mt-1">Generate dynamic cover letters offline, or use Gemini AI to enhance professional tone.</p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <div className="glass-panel p-6 rounded-3xl lg:col-span-2 space-y-5 h-fit border border-slate-850">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-505 mb-1.5">Company Name</label>
+                <input type="text" placeholder="e.g. Google, Stripe" value={compName} onChange={(e) => setCompName(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-xs font-semibold" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-505 mb-1.5">Target Role</label>
+                <input type="text" placeholder="e.g. Software Engineer Intern" value={roleName} onChange={(e) => setRoleName(e.target.value)} className="w-full glass-input rounded-xl px-4 py-2.5 text-xs font-semibold" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-505 mb-1.5">Target Job Post / Responsibilities</label>
+                <textarea placeholder="Paste key bullet points or descriptions here to optimize..." value={jobDesc} onChange={(e) => setJobDesc(e.target.value)} rows="5" className="w-full glass-input rounded-xl px-4 py-2.5 text-xs font-medium" />
+              </div>
+
+              <div className="flex gap-4">
+                <button onClick={generateStaticLetter} className="flex-1 py-2.5 bg-slate-900 border border-slate-850 hover:bg-slate-800 rounded-xl text-slate-355 font-bold text-xs transition-all">
+                  Compile Static
+                </button>
+                <button onClick={generateAILetter} disabled={loading} className="flex-1 py-2.5 bg-indigo-650 hover:bg-indigo-600 rounded-xl text-white font-bold text-xs shadow-lg shadow-indigo-650/20 flex items-center justify-center gap-1.5">
+                  <i data-lucide="Sparkles" className="w-3 h-3"></i>
+                  <span>{loading ? 'Enhancing...' : 'Enhance with AI'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="glass-panel p-8 rounded-3xl lg:col-span-3 bg-slate-900/40 min-h-[500px] flex flex-col justify-between border border-slate-855 relative">
+              <div className="absolute top-4 left-4 flex gap-1.5 no-print">
+                <div className="w-2.5 h-2.5 rounded-full bg-rose-500/60"></div>
+                <div className="w-2.5 h-2.5 rounded-full bg-amber-500/60"></div>
+                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/60"></div>
+              </div>
+              <div className="absolute top-3.5 right-4 flex justify-between items-center text-xs">
+                {letterContent && (
+                  <button onClick={() => {
+                    navigator.clipboard.writeText(letterContent);
+                    showToast("Copied to Clipboard!", "success");
+                  }} className="text-indigo-400 hover:underline font-bold text-[10px] tracking-wider uppercase flex items-center gap-1">
+                    <i data-lucide="Copy" className="w-3 h-3"></i>
+                    Copy Text
+                  </button>
+                )}
+              </div>
+
+              <div className="mt-8 flex-1">
+                {letterContent ? (
+                  <textarea 
+                    value={letterContent} 
+                    onChange={(e) => setLetterContent(e.target.value)} 
+                    rows="16" 
+                    className="w-full bg-stone-50 border border-stone-200/50 p-8 rounded-xl shadow-inner text-xs text-stone-900 focus:outline-none focus:ring-0 leading-relaxed font-mono paper-mockup"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center h-80 text-slate-505 text-xs text-center space-y-2">
+                    <i data-lucide="FileText" className="w-8 h-8 text-slate-600 animate-pulse"></i>
+                    <p>Compile details on the left to review your letter layout.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 5. Portfolio Website Generator Component
+    function PortfolioTab({ profile, generateAICall, showToast, user, fetchDocuments }) {
+      const [themeName, setThemeName] = useState('developer');
+      const [aboutSummary, setAboutSummary] = useState('');
+      const [loading, setLoading] = useState(false);
+      const [deployed, setDeployed] = useState(false);
+
+      useEffect(() => {
+        const checkSaved = async () => {
+          try {
+            const res = await fetch(`/api/documents?userId=${user.id}`);
+            const list = await res.json();
+            const found = list.find(d => d.type === 'portfolio');
+            if (found) {
+              setThemeName(found.content.theme);
+              setAboutSummary(found.content.aboutSummary);
+              setDeployed(true);
+            }
+          } catch (e) {}
+        };
+        checkSaved();
+      }, [user]);
+
+      const deployStatic = async () => {
+        setLoading(true);
+        
+        const res = await fetch('/api/documents', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.id,
+            type: 'portfolio',
+            title: `Portfolio website (${themeName})`,
+            content: { theme: themeName, aboutSummary: aboutSummary || `I am an aspiring student professional majoring in ${profile.education?.[0]?.branch || 'technology'}.` }
+          })
+        });
+
+        if (res.ok) {
+          showToast("Portfolio website deployed successfully!", "success");
+          setDeployed(true);
+          fetchDocuments(user.id);
+        }
+        setLoading(false);
+      };
+
+      const deployAIBio = async () => {
+        setLoading(true);
+        const prompt = `Write a punchy, professional 3-sentence portfolio bio paragraph for a student looking for internships:
+        Skills: ${profile.skills?.technical?.join(', ')}
+        Major: ${profile.education?.[0]?.branch} at ${profile.education?.[0]?.institution}
+        Projects: ${profile.projects?.[0]?.title}
+        Return only the bio description, no metadata wrappers.`;
+
+        const res = await generateAICall(prompt, 'portfolio_bio');
+        if (res) {
+          setAboutSummary(res);
+          showToast("AI Bio summary compiled!", "success");
+
+          await fetch('/api/documents', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: user.id,
+              type: 'portfolio',
+              title: `Portfolio website (${themeName})`,
+              content: { theme: themeName, aboutSummary: res }
+            })
+          });
+          setDeployed(true);
+          fetchDocuments(user.id);
+        }
+        setLoading(false);
+      };
+
+      const portfolioUrl = `/portfolio/${profile.personal?.fullName?.toLowerCase().replace(/\s+/g, '') || 'demo'}`;
+
+      return (
+        <div className="animate-fade-in space-y-6">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">Student Portfolio Site</h1>
+            <p className="text-slate-400 mt-1">Select theme styles and host a fully compiled web portfolio on the local server.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="glass-panel p-6 rounded-3xl space-y-6 col-span-1 border border-slate-850">
+              <h2 className="text-lg font-bold border-b border-slate-800 pb-2 text-indigo-400">Design Layout</h2>
+              
+              <div className="space-y-3">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">Pick Theme Palette</label>
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { id: 'developer', label: 'Developer', desc: 'Dark tech layout' },
+                    { id: 'designer', label: 'Designer', desc: 'Sleek dark rose' },
+                    { id: 'student', label: 'Student', desc: 'Teal & sky clean' },
+                    { id: 'corporate', label: 'Corporate', desc: 'Blue professional' }
+                  ].map(t => (
+                    <button
+                      key={t.id}
+                      onClick={() => setThemeName(t.id)}
+                      className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                        themeName === t.id 
+                          ? 'bg-indigo-500/10 border-indigo-500/40 text-indigo-400' 
+                          : 'bg-slate-900 border-slate-855 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <span className="text-xs font-bold">{t.label}</span>
+                      <span className="text-[9px] text-slate-500 mt-1 leading-normal">{t.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <button onClick={deployStatic} className="w-full py-2.5 bg-slate-900 border border-slate-850 hover:bg-slate-805 rounded-lg text-slate-355 font-bold text-xs transition-all">
+                  Compile & Host Static
+                </button>
+                <button onClick={deployAIBio} disabled={loading} className="w-full py-2.5 bg-indigo-655 hover:bg-indigo-600 rounded-lg text-white font-bold text-xs shadow-lg shadow-indigo-650/20 flex items-center justify-center gap-1.5">
+                  <i data-lucide="Sparkles" className="w-3 h-3"></i>
+                  <span>{loading ? 'Processing...' : 'Write AI Portfolio Bio'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="glass-panel p-6 rounded-3xl col-span-2 space-y-6 border border-slate-850">
+              <h2 className="text-lg font-bold border-b border-slate-800 pb-2 text-indigo-400">Server Deploy Details</h2>
+              
+              {deployed ? (
+                <div className="space-y-6 border border-slate-850 rounded-2xl p-4">
+                  <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-emerald-400">Portfolio Status: ACTIVE</h3>
+                      <p className="text-[10px] text-slate-455 mt-0.5">Access URL:</p>
+                      <a href={portfolioUrl} target="_blank" className="text-xs font-semibold text-indigo-400 hover:underline mt-1 break-all inline-block">{window.location.origin}{portfolioUrl}</a>
+                    </div>
+                    <a href={portfolioUrl} target="_blank" className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-505 text-white rounded-lg text-xs font-bold transition-all shadow">Open Link</a>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">Live "About Me" Bio Introduction (Editable)</label>
+                    <textarea 
+                      value={aboutSummary} 
+                      onChange={(e) => setAboutSummary(e.target.value)} 
+                      rows="5" 
+                      className="w-full glass-input rounded-xl px-3.5 py-2.5 text-xs leading-relaxed"
+                    />
+                    <button onClick={deployStatic} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-505 text-white rounded-lg text-xs font-bold transition-all shadow-md mt-2">Update Bio</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center h-64 text-slate-550 text-xs">
+                  <p>Configure theme preferences on the left and deploy your live portfolio link.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+  
+</body>
+</html>
