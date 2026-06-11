@@ -405,11 +405,87 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Settings: Get Full Owner Key (Internal Server Bypass for API callers)
-  if (pathname === '/api/settings/ownerkey' && req.method === 'GET') {
-    const db = readDb();
-    const ownerApiKey = process.env.GEMINI_API_KEY || db.settings?.ownerApiKey || '';
-    sendJson(res, 200, { ownerApiKey });
+  // AI Proxy: Generate content securely without leaking the API key to the client
+  if (pathname === '/api/ai/generate' && req.method === 'POST') {
+    try {
+      const body = await parseJsonBody(req);
+      const { userId, promptText, usePersonalKey, personalApiKey } = body;
+
+      if (!userId || !promptText) {
+        sendJson(res, 400, { error: 'userId and promptText are required.' });
+        return;
+      }
+
+      const db = readDb();
+      const user = db.users.find(u => u.id === userId);
+      if (!user) {
+        sendJson(res, 404, { error: 'User not found.' });
+        return;
+      }
+
+      let apiKey = '';
+      if (usePersonalKey) {
+        apiKey = personalApiKey;
+        if (!apiKey) {
+          sendJson(res, 400, { error: 'Personal API key is missing.' });
+          return;
+        }
+      } else {
+        // Enforce platform quota check
+        if ((user.aiRequestsUsed || 0) >= 10) {
+          sendJson(res, 403, { error: 'Quota limit of 10 requests reached.', quotaExceeded: true });
+          return;
+        }
+        apiKey = process.env.GEMINI_API_KEY || db.settings?.ownerApiKey || '';
+        if (!apiKey) {
+          sendJson(res, 500, { error: 'Platform API key is not configured.' });
+          return;
+        }
+      }
+
+      // Perform request to Gemini API securely from backend
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+      const response = await fetch(geminiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }]
+        })
+      });
+
+      const resData = await response.json();
+
+      if (resData.error) {
+        sendJson(res, 400, { error: resData.error.message });
+        return;
+      }
+
+      const generatedText = resData.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!generatedText) {
+        sendJson(res, 500, { error: 'No text generated from Gemini.' });
+        return;
+      }
+
+      // If successful and using platform key, increment quota in database
+      let updatedAiRequestsUsed = user.aiRequestsUsed || 0;
+      if (!usePersonalKey) {
+        user.aiRequestsUsed = (user.aiRequestsUsed || 0) + 1;
+        if (db.settings) {
+          db.settings.ownerQuotaUsed = (db.settings.ownerQuotaUsed || 0) + 1;
+        }
+        writeDb(db);
+        updatedAiRequestsUsed = user.aiRequestsUsed;
+      }
+
+      sendJson(res, 200, { text: generatedText, aiRequestsUsed: updatedAiRequestsUsed });
+    } catch (e) {
+      let errMessage = e?.stack || e?.message || String(e);
+      if (apiKey) {
+        errMessage = errMessage.split(apiKey).join('[REDACTED_API_KEY]');
+      }
+      console.error("AI Proxy Error:", errMessage);
+      sendJson(res, 500, { error: 'Internal server error processing AI request.' });
+    }
     return;
   }
 
